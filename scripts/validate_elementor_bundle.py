@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+WP Elementor Architect — Universal Elementor 3.x / 4.x & Pro Template Bundle Validator.
+
+Audits both importable Elementor JSON envelopes (`version: "0.4"`, `content: [...]`)
+and raw `_elementor_data` element arrays for:
+  - Structural & unique ID integrity
+  - True native widget editability (strict anti-HTML-dump enforcement by default)
+  - WordPress `&gt;` entity corruption and risky `selector >` usage in `custom_css`
+  - Elementor 3.24+/4.x phantom 2-row CSS Grid bug (`container_type: "grid"` missing `grid_rows_grid`)
+  - Incorrect Popup background setting keys (`popup_style_background_color`)
+  - Unresolved deployment placeholders (`__POPUP_*__`, `__LOOP_*__`, `__TPL_*__`)
+  - Deprecated legacy `section`/`column` usage
+  - Site Kit `__globals__` token binding telemetry
+
+Zero external dependencies (pure Python 3 standard library).
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+
+VALID_DOC_TYPES = {
+    "page",
+    "wp-page",
+    "header",
+    "footer",
+    "section",
+    "container",
+    "single",
+    "single-post",
+    "single-page",
+    "product",
+    "archive",
+    "product-archive",
+    "search-results",
+    "error-404",
+    "loop-item",
+    "popup",
+}
+
+NATIVE_WIDGETS = {
+    # Core Elementor
+    "heading",
+    "text-editor",
+    "button",
+    "image",
+    "icon",
+    "icon-box",
+    "image-box",
+    "star-rating",
+    "rating",
+    "image-carousel",
+    "image-gallery",
+    "icon-list",
+    "counter",
+    "progress",
+    "testimonial",
+    "tabs",
+    "accordion",
+    "toggle",
+    "social-icons",
+    "alert",
+    "divider",
+    "spacer",
+    "google_maps",
+    "video",
+    "menu-anchor",
+    "nested-tabs",
+    "nested-accordion",
+    "nested-carousel",
+    # Elementor Pro / PRO Elements
+    "mega-menu",
+    "nav-menu",
+    "loop-grid",
+    "loop-carousel",
+    "taxonomy-filter",
+    "search",
+    "search-form",
+    "form",
+    "login",
+    "slides",
+    "posts",
+    "portfolio",
+    "gallery",
+    "price-list",
+    "price-table",
+    "flip-box",
+    "call-to-action",
+    "media-carousel",
+    "testimonial-carousel",
+    "reviews",
+    "table-of-contents",
+    "countdown",
+    "share-buttons",
+    "blockquote",
+    "lottie",
+    "hotspot",
+    "progress-tracker",
+    "site-logo",
+    "site-title",
+    "page-title",
+    "theme-site-logo",
+    "theme-site-title",
+    "theme-page-title",
+    "theme-post-title",
+    "theme-post-excerpt",
+    "theme-post-content",
+    "theme-post-featured-image",
+    "theme-archive-title",
+    "post-info",
+    "post-comments",
+    "post-navigation",
+    "author-box",
+    "archive-posts",
+    "archive-description",
+    "off-canvas",
+    # WooCommerce Native Widgets
+    "wc-add-to-cart",
+    "woocommerce-menu-cart",
+    "woocommerce-breadcrumb",
+    "woocommerce-product-title",
+    "woocommerce-product-images",
+    "woocommerce-product-price",
+    "woocommerce-product-add-to-cart",
+    "woocommerce-product-rating",
+    "woocommerce-product-stock",
+    "woocommerce-product-meta",
+    "woocommerce-product-short-description",
+    "woocommerce-product-content",
+    "woocommerce-product-data-tabs",
+    "woocommerce-product-additional-information",
+    "woocommerce-product-related",
+    "woocommerce-product-upsell",
+    "woocommerce-products",
+    "woocommerce-categories",
+    "woocommerce-archive-description",
+    "woocommerce-cart",
+    "woocommerce-checkout-page",
+    "woocommerce-my-account",
+    "woocommerce-purchase-summary",
+    "woocommerce-notices",
+}
+
+PLACEHOLDER_RE = re.compile(r"__(?:POPUP|LOOP|TPL)_[A-Z0-9_]+__")
+
+
+def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False):
+    stats["total_nodes"] += 1
+    el_id = el.get("id")
+    el_type = el.get("elType")
+
+    if not el_id or not isinstance(el_id, str):
+        stats["errors"].append("Missing or invalid element 'id'.")
+    elif el_id in seen_ids:
+        stats["errors"].append(f"Duplicate element ID detected: '{el_id}'.")
+    else:
+        seen_ids.add(el_id)
+
+    if el_type not in ("container", "widget", "section", "column"):
+        stats["errors"].append(f"Invalid elType '{el_type}' on node '{el_id}'.")
+    elif el_type in ("section", "column"):
+        stats["warnings"].append(
+            f"Node '{el_id}': Deprecated legacy '{el_type}' layout detected; prefer modern 'container'."
+        )
+
+    settings = el.get("settings")
+    if not isinstance(settings, dict):
+        settings = {}
+
+    # Count Site Kit __globals__ bindings
+    globals_map = settings.get("__globals__")
+    if isinstance(globals_map, dict):
+        stats["global_bindings"] += len(globals_map)
+
+    # Check custom_css sanitization pitfalls
+    custom_css = settings.get("custom_css", "")
+    if isinstance(custom_css, str) and custom_css:
+        if "&gt;" in custom_css:
+            stats["errors"].append(
+                f"Node '{el_id}': Found '&gt;' in custom_css (direct child '>' corrupted by WP sanitization)."
+            )
+        if re.search(r"selector\s*>", custom_css):
+            stats["warnings"].append(
+                f"Node '{el_id}': Unescaped 'selector >' in custom_css; replace with descendant whitespace selector."
+            )
+
+    # Check Elementor 3.24+/4.x phantom 2-row CSS Grid bug
+    if el_type == "container" and settings.get("container_type") == "grid":
+        if "grid_rows_grid" not in settings:
+            stats["errors"].append(
+                f"Node '{el_id}': Grid container missing explicit 'grid_rows_grid' "
+                "(causes Elementor phantom 2nd row 'repeat(2, 1fr)')."
+            )
+
+    # Check unresolved placeholders inside settings
+    if not allow_placeholders and settings:
+        serialized = json.dumps(settings, ensure_ascii=False)
+        found = sorted(set(PLACEHOLDER_RE.findall(serialized)))
+        if found:
+            stats["errors"].append(
+                f"Node '{el_id}': Unresolved deployment placeholder(s): {', '.join(found)}."
+            )
+
+    # Widget editability analysis
+    if el_type == "widget":
+        stats["total_widgets"] += 1
+        wtype = el.get("widgetType", "unknown")
+        stats["widget_types"][wtype] = stats["widget_types"].get(wtype, 0) + 1
+        if wtype == "html":
+            stats["other_widgets"] += 1
+            msg = f"Node '{el_id}': Raw 'html' widget dump detected (breaks native Elementor editability)."
+            if allow_html:
+                stats["warnings"].append(msg)
+            else:
+                stats["errors"].append(msg)
+        elif wtype in NATIVE_WIDGETS:
+            stats["native_widgets"] += 1
+        else:
+            stats["other_widgets"] += 1
+    elif el_type in ("container", "section", "column"):
+        stats["total_containers"] += 1
+
+    children = el.get("elements", [])
+    if isinstance(children, list):
+        for child in children:
+            if isinstance(child, dict):
+                audit_element(child, seen_ids, stats, allow_html, allow_placeholders)
+
+
+def validate_template_file(file_path, allow_html=False, allow_placeholders=False, quiet=False):
+    stats = {
+        "file": os.path.basename(file_path),
+        "total_nodes": 0,
+        "total_containers": 0,
+        "total_widgets": 0,
+        "native_widgets": 0,
+        "other_widgets": 0,
+        "global_bindings": 0,
+        "widget_types": {},
+        "errors": [],
+        "warnings": [],
+    }
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as exc:
+        stats["errors"].append(f"JSON decode error: {exc}")
+        if not quiet:
+            print(f"\nAudit: {stats['file']}\n  [FATAL] {exc}")
+        return False, stats
+
+    seen_ids = set()
+    is_envelope = isinstance(data, dict) and ("content" in data or "version" in data)
+
+    if is_envelope:
+        if data.get("version") != "0.4":
+            stats["errors"].append(f"Invalid schema version: expected '0.4', got '{data.get('version')}'.")
+        if not data.get("title"):
+            stats["warnings"].append("Missing template 'title'.")
+        doc_type = data.get("type")
+        if doc_type not in VALID_DOC_TYPES:
+            stats["errors"].append(f"Invalid template type: '{doc_type}'.")
+        page_settings = data.get("page_settings")
+        if isinstance(page_settings, dict):
+            if "popup_style_background_color" in page_settings:
+                stats["errors"].append(
+                    "Invalid Popup key 'popup_style_background_color' in page_settings; "
+                    "use 'background_background: classic' and 'background_color'."
+                )
+        content = data.get("content", [])
+    elif isinstance(data, list):
+        content = data
+    else:
+        stats["errors"].append("Root JSON must be an export envelope (object with 'content') or elements array (list).")
+        return False, stats
+
+    if not isinstance(content, list):
+        stats["errors"].append("Template 'content' must be a list.")
+        return False, stats
+
+    for top_el in content:
+        if isinstance(top_el, dict):
+            audit_element(top_el, seen_ids, stats, allow_html, allow_placeholders)
+        else:
+            stats["errors"].append("Non-object node detected inside template content array.")
+
+    ratio = (stats["native_widgets"] / stats["total_widgets"] * 100.0) if stats["total_widgets"] > 0 else 100.0
+    stats["editability_score"] = round(ratio, 1)
+
+    if not quiet:
+        print(f"\nAudit: {stats['file']}")
+        print("-" * 54)
+        print(f"  Total Nodes:       {stats['total_nodes']}")
+        print(f"  Containers:        {stats['total_containers']}")
+        print(f"  Widgets:           {stats['total_widgets']}")
+        print(f"  Native Editability:{stats['native_widgets']}/{stats['total_widgets']} ({ratio:.1f}%)")
+        print(f"  Kit Globals Bound: {stats['global_bindings']}")
+        print(f"  Widget Types:      {json.dumps(stats['widget_types'], ensure_ascii=False)}")
+        print(f"  Errors:            {len(stats['errors'])}")
+        print(f"  Warnings:          {len(stats['warnings'])}")
+        for err in stats["errors"]:
+            print(f"  [ERROR]   {err}")
+        for warn in stats["warnings"]:
+            print(f"  [WARN]    {warn}")
+        print(f"  Status: {'[FAILED]' if stats['errors'] else '[PASSED]'}")
+
+    return len(stats["errors"]) == 0, stats
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Validate Elementor 3.x/4.x & Pro JSON templates for schema validity, native editability, and common pitfalls."
+    )
+    parser.add_argument("target", help="Path to a template JSON file or directory of JSON templates.")
+    parser.add_argument("--allow-html", action="store_true", help="Downgrade raw 'html' widget errors to warnings.")
+    parser.add_argument(
+        "--allow-placeholders",
+        action="store_true",
+        help="Allow unresolved __POPUP_*__ / __LOOP_*__ placeholders (for pre-deploy raw templates).",
+    )
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit machine-readable JSON summary.")
+    args = parser.parse_args()
+
+    if not os.path.exists(args.target):
+        print(f"Error: Target path '{args.target}' does not exist.", file=sys.stderr)
+        sys.exit(1)
+
+    if os.path.isdir(args.target):
+        files = [os.path.join(args.target, f) for f in sorted(os.listdir(args.target)) if f.endswith(".json")]
+    else:
+        files = [args.target]
+
+    if not files:
+        print(f"No .json files found at: {args.target}")
+        sys.exit(0)
+
+    results = []
+    all_passed = True
+    for fp in files:
+        ok, st = validate_template_file(
+            fp,
+            allow_html=args.allow_html,
+            allow_placeholders=args.allow_placeholders,
+            quiet=args.as_json,
+        )
+        results.append(st)
+        if not ok:
+            all_passed = False
+
+    if args.as_json:
+        summary = {
+            "passed": all_passed,
+            "files_audited": len(results),
+            "total_errors": sum(len(r["errors"]) for r in results),
+            "total_warnings": sum(len(r["warnings"]) for r in results),
+            "results": results,
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    else:
+        print("\n" + "=" * 54)
+        if all_passed:
+            print(f"RESULT: ALL {len(results)} ELEMENTOR TEMPLATE(S) PASSED 100%!")
+        else:
+            total_err = sum(len(r["errors"]) for r in results)
+            print(f"RESULT: AUDIT FAILED ({total_err} error(s) across {len(results)} file(s)).")
+
+    sys.exit(0 if all_passed else 1)
+
+
+if __name__ == "__main__":
+    main()

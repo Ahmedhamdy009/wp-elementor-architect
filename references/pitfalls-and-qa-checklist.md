@@ -1,0 +1,76 @@
+# Production Pitfalls & Forensic QA Checklist
+
+Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elementor 3.24+/4.x + Pro / PRO Elements deployments. Treat all 12 checks as mandatory pre-launch gates.
+
+---
+
+## Part 1: Twelve High-Impact Traps & Exact Fixes
+
+1. **Phantom 2nd Grid Row (`--e-con-grid-template-rows: repeat(2, 1fr)`)**
+   - *Symptom*: Heroes clip to half height, headers double in height, or grids show a huge empty bottom row.
+   - *Fix*: On every `container_type: "grid"` container, explicitly set `grid_rows_grid`, `grid_rows_grid_tablet`, and `grid_rows_grid_mobile` to `{"unit": "custom", "size": "auto"}` and `grid_auto_flow: "row"`.
+
+2. **WordPress `&gt;` Entity Corruption in Elementor `custom_css`**
+   - *Symptom*: CSS rules stop applying after saving because `selector > .child` was sanitized into `selector &gt; .child`.
+   - *Fix*: Never use `>` inside Elementor `custom_css`. Use descendant whitespace selectors (`selector .child`) or specific class names.
+
+3. **Sticky Header Floating Gap & Stuck Translucent Bar**
+   - *Symptom*: Header floats awkwardly above content or loses contrast when scrolling.
+   - *Fix*: Never override Elementor's sticky header with `position: fixed !important` or hide `.elementor-sticky__spacer`. Keep the header in normal document flow using native `sticky: "top"` + `sticky_effects_offset` (e.g., `180`–`240`), and style compact scrolled transitions strictly on `.elementor-sticky--effects`.
+
+4. **Elementor 4.x Dead Vertical Gap Inside Loop Cards**
+   - *Symptom*: Huge blank white gap (~100px+) appears between card title and price/buttons.
+   - *Cause*: Elementor 4.x applies `--container-widget-height: 100%; --container-widget-flex-grow: 1;` to nested row containers inside flex-column cards.
+   - *Fix*: Apply `height: auto; flex-grow: 0; --container-widget-height: auto; --container-widget-flex-grow: 0;` to nested row containers inside card bodies.
+
+5. **Popup White Side Rectangles & Clipped Live Search Results**
+   - *Symptom*: Full-width dark search popup shows white side panels or crops live search results.
+   - *Fix*: Set real popup document keys (`background_background: "classic"`, `background_color: "#0F0E0C"`, `width: 100vw`, zero padding) AND override `.e-search-results-container` to `position: relative; background: transparent;` so results flow cleanly inside the popup.
+
+6. **Broken Category Filter Links (`?category=` Ignored by Elementor)**
+   - *Symptom*: Clicking category links in Mega Menu, Hero cards, or Footer loads `/shop/` unfiltered.
+   - *Fix*: Point all category/taxonomy filter links to Elementor Pro's native URL query parameter `?e-filter-<loop_grid_custom_id>-<taxonomy>=<term_slug>` AND add a lightweight 301 redirect fallback for legacy `?category=` URLs if migrating an existing site.
+
+7. **Template Deployment Order Bug (Unresolved `__POPUP_ID__` Placeholders)**
+   - *Symptom*: Quote or Booking buttons inside Loop Cards fail to open popups.
+   - *Fix*: Always deploy in strict order: `Base Loop Items` -> `Popups` -> `Loop Items referencing Popups` -> `Theme Builder Templates` -> `Pages` -> `Conditions Cache Regenerate`. Verify zero `__POPUP_*__` or `__LOOP_*__` strings appear in live HTML.
+
+8. **Unstyled Archive & Search Pages**
+   - *Symptom*: Visiting `/product-category/*`, `/category/*`, `/finish/*`, or `/?s=...` falls back to bare Hello Elementor markup.
+   - *Fix*: Always deploy native Theme Builder `product-archive` (stores), `archive` (blog/CPTs), `search-results`, and `error-404` templates using `loop-grid` with `post_query_post_type: "current_query"`.
+
+9. **Hello Elementor Default CSS Collisions**
+   - *Symptom*: Unexpected button borders, link underlines, or conflicting container margins.
+   - *Fix*: Disable parent theme defaults cleanly via `hello_elementor_header_footer`, `hello_elementor_enqueue_style`, and `hello_elementor_enqueue_theme_style` returning `__return_false`.
+
+10. **WooCommerce Coming Soon Lockout & Checkout Redirect Loop**
+    - *Symptom*: Shop/Cart/Checkout render a "Coming Soon" placeholder or `/checkout/` redirects unexpectedly.
+    - *Fix*: Set `woocommerce_coming_soon = 'no'`, verify `woocommerce_cart_page_id` and `woocommerce_checkout_page_id` match the Elementor page IDs, and test `/checkout/` with an actual item in the session cart.
+
+11. **ACF 6.8+ PHP 8.4 Admin Warnings on Custom Post Types**
+    - *Symptom*: Opening `ACF -> Post Types` logs `Undefined array key "parent_item_colon"` etc.
+    - *Fix*: Merge imported CPT definitions with `acf_get_internal_post_type_instance('acf-post-type')->get_settings_array()`.
+
+12. **Multi-Tenant Server Cache Contamination**
+    - *Symptom*: Clearing Nginx FastCGI cache deletes cache files belonging to unrelated domains on the same server.
+    - *Fix*: Only delete cache files whose header bytes match the target domain hostname, then flush Elementor CSS (`wp elementor flush_css`).
+
+---
+
+## Part 2: Six-Gate Forensic Verification Protocol
+
+Run all applicable gates programmatically before handing off the site:
+
+- **Gate 1 — Local Schema Validation**:
+  Run `python scripts/validate_elementor_bundle.py <templates_dir>` -> **0 Errors, 0 Warnings**, zero raw `html` dumps, zero `&gt;`, zero phantom 2-row grids, zero unresolved placeholders.
+- **Gate 2 — Routes, Direction & Native Markup**:
+  Fetch every page, single view, archive (`/product-category/*`, `/category/*`, CPT archives), search query (`/?s=...`), and a non-existent URL (expecting HTTP `404` with the custom 404 template). Assert HTTP `200`/`404`, expected `dir="rtl"` or `dir="ltr"`, Header/Footer template IDs present, zero `elementor-widget-html`, zero `hello-elementor/assets/css/`, zero unresolved placeholders.
+- **Gate 3 — Interactive Filters & Live Search**:
+  Query live Elementor `taxonomy-filter` URLs (`?e-filter-<id>-<tax>=<slug>`) including combined multi-taxonomy queries and verify exact filtered card counts. Query live search by keyword and SKU/code.
+- **Gate 4 — Media, CSS/JS & WebP**:
+  Verify every `<img src>`, `<link rel="stylesheet">`, and `<script src>` on live pages returns HTTP `200` with non-zero payload. Check transparent WebP delivery if enabled on the server.
+- **Gate 5 — E-Commerce / Forms Flow (Domain-Conditional)**:
+  - *Stores*: Execute real AJAX `/?wc-ajax=add_to_cart` with a real variation/product ID -> fetch `/cart/` with session cookie and assert product name, variation label, and price -> fetch `/checkout/` with session cookie and assert HTTP `200` (no redirect) + payment gateways rendered.
+  - *Non-Stores*: Verify `Elementor Form` widgets render valid nonces/form IDs and required fields across Contact and Popup modals.
+- **Gate 6 — Logs, Generated CSS & Staging Hygiene**:
+  Verify zero `grid-template-rows:repeat(2` inside generated `uploads/elementor/css/post-*.css`, check Nginx/Apache & PHP logs for **0 new theme/ACF errors** post-deploy, and delete all temporary `/tmp/` upload bundles.
