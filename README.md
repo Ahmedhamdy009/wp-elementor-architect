@@ -137,6 +137,8 @@ python scripts/validate_elementor_bundle.py ./elementor-output/templates --json
 **What it catches automatically**:
 - Raw `html` widget dumps (error by default; opt-in warning via `--allow-html`)
 - Elementor 3.24+/4.x phantom 2-row CSS Grid bug (`container_type: "grid"` missing `grid_rows_grid`)
+- Elementor 4.x invalid container `content_width: "auto"` and stretched 3-child flex header rows (recommends CSS Grid `auto 1fr auto`)
+- Silent `taxonomy-filter` failures caused by non-7-char `loop-grid` target IDs (`^e-filter-[a-z0-9]{7}-`) or missing loop-grid references
 - WordPress `&gt;` sanitization bugs and risky `selector >` rules in `custom_css`
 - Invalid Elementor Popup background keys (`popup_style_background_color`)
 - Unresolved `__POPUP_*__` / `__LOOP_*__` / `__TPL_*__` placeholders
@@ -147,7 +149,7 @@ python scripts/validate_elementor_bundle.py ./elementor-output/templates --json
 Deploy an entire Elementor Pro site in strict dependency order (`base_loops` -> `popups` -> `dependent_loops` -> `theme_builder` -> `pages` -> conditions cache regeneration -> CSS cache flush):
 
 ```bash
-wp --path=/var/www/your-site eval-file scripts/deploy_elementor_blueprint.php -- ./manifest.json ./raw-data
+wp --path=/var/www/your-site eval-file scripts/deploy_elementor_blueprint.php ./manifest.json ./raw-data
 ```
 
 ---

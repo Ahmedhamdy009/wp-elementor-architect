@@ -9,6 +9,8 @@ and raw `_elementor_data` element arrays for:
   - True native widget editability (strict anti-HTML-dump enforcement by default)
   - WordPress `&gt;` entity corruption and risky `selector >` usage in `custom_css`
   - Elementor 3.24+/4.x phantom 2-row CSS Grid bug (`container_type: "grid"` missing `grid_rows_grid`)
+  - Elementor 4.x invalid container `content_width: "auto"` (must be `"boxed"` or `"full"`)
+  - Elementor Pro / PRO Elements `taxonomy-filter` strict 7-char alphanumeric `selected_element` ID rule
   - Incorrect Popup background setting keys (`popup_style_background_color`)
   - Unresolved deployment placeholders (`__POPUP_*__`, `__LOOP_*__`, `__TPL_*__`)
   - Deprecated legacy `section`/`column` usage
@@ -146,9 +148,11 @@ NATIVE_WIDGETS = {
 }
 
 PLACEHOLDER_RE = re.compile(r"__(?:POPUP|LOOP|TPL)_[A-Z0-9_]+__")
+FILTER_TARGET_ID_RE = re.compile(r"^[a-z0-9]{7}$")
+VALID_CONTENT_WIDTHS = {"boxed", "full", ""}
 
 
-def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False):
+def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False, doc_type=None):
     stats["total_nodes"] += 1
     el_id = el.get("id")
     el_type = el.get("elType")
@@ -188,6 +192,15 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 f"Node '{el_id}': Unescaped 'selector >' in custom_css; replace with descendant whitespace selector."
             )
 
+    # Check Elementor 4.x invalid content_width ("auto" produces broken e-con-auto stretch)
+    if el_type == "container":
+        cw = settings.get("content_width")
+        if cw is not None and cw not in VALID_CONTENT_WIDTHS:
+            stats["errors"].append(
+                f"Node '{el_id}': Invalid container content_width '{cw}'. "
+                "Elementor 4.x only supports 'boxed' or 'full' (use CSS Grid 'auto 1fr auto' for compact headers)."
+            )
+
     # Check Elementor 3.24+/4.x phantom 2-row CSS Grid bug
     if el_type == "container" and settings.get("container_type") == "grid":
         if "grid_rows_grid" not in settings:
@@ -195,6 +208,21 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 f"Node '{el_id}': Grid container missing explicit 'grid_rows_grid' "
                 "(causes Elementor phantom 2nd row 'repeat(2, 1fr)')."
             )
+
+    # Header flex-row layout advisory (prefer CSS Grid 'auto 1fr auto' over 3-child flex rows)
+    children = el.get("elements", [])
+    if (
+        doc_type == "header"
+        and el_type == "container"
+        and settings.get("container_type", "flex") != "grid"
+        and settings.get("flex_direction") == "row"
+        and isinstance(children, list)
+        and len(children) >= 3
+    ):
+        stats["warnings"].append(
+            f"Node '{el_id}': Header row uses flex with {len(children)} children; "
+            "prefer container_type 'grid' with grid_columns_grid 'auto 1fr auto' to prevent Elementor 4.x nav/button stretch."
+        )
 
     # Check unresolved placeholders inside settings
     if not allow_placeholders and settings:
@@ -205,11 +233,24 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 f"Node '{el_id}': Unresolved deployment placeholder(s): {', '.join(found)}."
             )
 
-    # Widget editability analysis
+    # Widget editability analysis & taxonomy-filter 7-char ID guard
     if el_type == "widget":
         stats["total_widgets"] += 1
         wtype = el.get("widgetType", "unknown")
         stats["widget_types"][wtype] = stats["widget_types"].get(wtype, 0) + 1
+        if wtype == "loop-grid" and isinstance(el_id, str):
+            stats["_loop_grid_ids"].add(el_id)
+        elif wtype == "taxonomy-filter":
+            target_id = settings.get("selected_element", "")
+            if not isinstance(target_id, str) or not FILTER_TARGET_ID_RE.match(target_id):
+                stats["errors"].append(
+                    f"Node '{el_id}': taxonomy-filter 'selected_element' is '{target_id}'. "
+                    "Elementor Pro / PRO Elements strictly requires a 7-char lowercase alphanumeric ID "
+                    "(matches /^e-filter-[a-z0-9]{7}-/ — 8-char IDs fail silently)."
+                )
+            else:
+                stats["_filter_targets"].append((el_id, target_id))
+
         if wtype == "html":
             stats["other_widgets"] += 1
             msg = f"Node '{el_id}': Raw 'html' widget dump detected (breaks native Elementor editability)."
@@ -224,11 +265,10 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
     elif el_type in ("container", "section", "column"):
         stats["total_containers"] += 1
 
-    children = el.get("elements", [])
     if isinstance(children, list):
         for child in children:
             if isinstance(child, dict):
-                audit_element(child, seen_ids, stats, allow_html, allow_placeholders)
+                audit_element(child, seen_ids, stats, allow_html, allow_placeholders, doc_type=doc_type)
 
 
 def validate_template_file(file_path, allow_html=False, allow_placeholders=False, quiet=False):
@@ -243,6 +283,8 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
         "widget_types": {},
         "errors": [],
         "warnings": [],
+        "_loop_grid_ids": set(),
+        "_filter_targets": [],
     }
 
     try:
@@ -255,6 +297,7 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
         return False, stats
 
     seen_ids = set()
+    doc_type = None
     is_envelope = isinstance(data, dict) and ("content" in data or "version" in data)
 
     if is_envelope:
@@ -285,9 +328,19 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
 
     for top_el in content:
         if isinstance(top_el, dict):
-            audit_element(top_el, seen_ids, stats, allow_html, allow_placeholders)
+            audit_element(top_el, seen_ids, stats, allow_html, allow_placeholders, doc_type=doc_type)
         else:
             stats["errors"].append("Non-object node detected inside template content array.")
+
+    # Cross-check that every taxonomy-filter target references an actual loop-grid in the same template
+    for filter_id, target_id in stats["_filter_targets"]:
+        if target_id not in stats["_loop_grid_ids"]:
+            stats["errors"].append(
+                f"Node '{filter_id}': taxonomy-filter targets '{target_id}', but no 'loop-grid' with that ID exists in this template."
+            )
+
+    stats.pop("_loop_grid_ids", None)
+    stats.pop("_filter_targets", None)
 
     ratio = (stats["native_widgets"] / stats["total_widgets"] * 100.0) if stats["total_widgets"] > 0 else 100.0
     stats["editability_score"] = round(ratio, 1)

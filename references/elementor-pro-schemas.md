@@ -68,10 +68,37 @@ Bind any matching hex color or typography setting inside `settings.__globals__` 
 }
 ```
 
-Store custom brand colors inside the active Elementor Kit (`elementor_active_kit`) `_elementor_page_settings`:
+Store custom brand colors and complete design defaults inside the active Elementor Kit (`elementor_active_kit`) `_elementor_page_settings`:
 - `system_colors`: `_id` values `primary`, `secondary`, `text`, `accent`
 - `custom_colors`: semantic IDs like `brand_surface`, `brand_surface_alt`, `brand_dark`, `brand_muted`, `brand_border`
 - `system_typography`: `_id` values `primary`, `secondary`, `text`, `accent`
+- Full Kit panels: `h1_color`..`h6_color`, `h1_typography_*`..`h6_typography_*`, `link_normal_color`, `link_hover_color`, `button_*`, `form_label_*`, `form_field_*`, and `lightbox_*`.
+- Also bind `nav-menu` colors (`color_menu_item`, `color_menu_item_hover`, `pointer_color_menu_item_hover`, `color_dropdown_item`, `background_color_dropdown_item`) and button hover colors inside `__globals__` so editing Global Colors updates the entire header, navigation, buttons, and footer instantaneously.
+
+### Compact 3-Column Header Grid Schema (Elementor 4.x Safe)
+
+Never use `content_width: "auto"` (invalid in Elementor 4.x) or a 3-child flex row for headers. Always use CSS Grid `auto 1fr auto`:
+
+```json
+{
+  "id": "hdr0001",
+  "elType": "container",
+  "isInner": true,
+  "settings": {
+    "content_width": "boxed",
+    "container_type": "grid",
+    "grid_columns_grid": { "unit": "custom", "size": "auto 1fr auto" },
+    "grid_columns_grid_tablet": { "unit": "custom", "size": "auto 1fr auto" },
+    "grid_columns_grid_mobile": { "unit": "custom", "size": "1fr auto" },
+    "grid_rows_grid": { "unit": "custom", "size": "auto" },
+    "grid_rows_grid_tablet": { "unit": "custom", "size": "auto" },
+    "grid_rows_grid_mobile": { "unit": "custom", "size": "auto" },
+    "grid_auto_flow": "row",
+    "align_items": "center"
+  },
+  "elements": []
+}
+```
 
 ---
 
@@ -125,7 +152,7 @@ Dynamic tags live inside `settings.__dynamic__` with format `[elementor-tag id="
 | **Sticky Scroll Header** | Root Header Container | `sticky: "top"`, `sticky_on: ["desktop","tablet","mobile"]`, `sticky_effects_offset: 200` (style `.elementor-sticky--effects`) |
 | **Mega Menu** | `mega-menu` | `menu_items[]` with `item_dropdown_content: "yes"` + nested child containers per dropdown |
 | **Live AJAX Search** | `search` | `search_type: "live"`, `template_id: "<LOOP_SEARCH_ID>"`, `query_post_type: "product"` (or CPT/all) |
-| **Dual Taxonomy Filters** | `taxonomy-filter` | `selected_element: "<LOOP_GRID_ELEMENT_ID>"`, `taxonomy: "product_cat"` (or `pa_finish`, `property_city`, `property_type`). URL format: `?e-filter-<grid_id>-<taxonomy>=<term_slug>` |
+| **Dual Taxonomy Filters** | `taxonomy-filter` | `selected_element: "<7_CHAR_LOOP_GRID_ID>"` (MUST match `/^[a-z0-9]{7}$/`!), `taxonomy: "product_cat"` (or `pa_finish`, `property_city`, `project_category`). URL format: `?e-filter-<7char_id>-<taxonomy>=<term_slug>` |
 | **Loop Grid (Current Archive)** | `loop-grid` | `template_id: "<LOOP_ITEM_ID>"`, `post_query_post_type: "current_query"`, `columns: 3`, `columns_tablet: 2`, `columns_mobile: 1` |
 | **Loop Grid (Related Excluding Self)** | `loop-grid` | `post_query_exclude: ["current_post"]`, `posts_per_page: 3` |
 | **Loop Carousel** | `loop-carousel` | `template_id: "<LOOP_ITEM_ID>"`, `slides_to_show: "1"`, `orderby: "menu_order"`, `order: "asc"`, `navigation: "both"` |

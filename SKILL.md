@@ -1,7 +1,7 @@
 ---
 name: wp-elementor-architect
 description: "Universal, model-agnostic WordPress & Elementor Pro architecture engine for cloning or building any website from a live URL, screenshots/Figma designs, or an HTML/React/Next.js codebase into a 100% editable, plugin-first WordPress site (Elementor Pro Theme Builder, Loop Builder, Popups, ACF Post Types & Field Groups, and WooCommerce only when e-commerce is needed). Automatically adapts across 3 execution modes: Full SSH/WP-CLI, Elementor MCP + WP REST API (no server access), or Offline Portable Package. Works for any niche (e-commerce, real estate, clinics, restaurants, agencies, SaaS, blogs) in RTL and LTR."
-version: "1.0.0"
+version: "1.1.0"
 license: MIT
 compatibility:
   models: ["Gemini", "Claude", "GPT/Codex", "DeepSeek", "Llama", "Any Frontier LLM"]
@@ -98,7 +98,7 @@ Map every detected feature to a native visual tool before writing any code:
 ### Phase 3: Global Design System, Media & Data Layer First
 
 Always construct data and globals **before** building pages or templates:
-1. **Site Kit Global Colors & Fonts**: Register the extracted color palette and typography scales in Elementor's active Kit (`_elementor_page_settings` on `elementor_active_kit` or via Elementor MCP global variables/styles) so changing a brand color later updates the entire site.
+1. **Site Kit Global Colors, Typography & Defaults**: Register the complete brand system in Elementor's active Kit (`_elementor_page_settings` on `elementor_active_kit` or via Elementor MCP global variables/styles) — Global Colors, Global Fonts, H1–H6 typography, Link colors, Global Button styles, Form Field styles, and Lightbox colors — so changing a brand color later updates the entire site including header navigation and buttons.
 2. **Media Ingestion**: Upload all images/SVGs cleanly to the WordPress Media Library (attach metadata, preserve crisp aspect ratios, keep original/WebP quality, zero broken external hotlinks).
 3. **Structured Data (ACF & WooCommerce)**:
    - Read `references/acf-and-woo-patterns.md` before creating CPTs, Field Groups, Taxonomy Swatches, or WooCommerce Variable Products.
@@ -123,6 +123,8 @@ Read `references/elementor-pro-schemas.md` for exact JSON structures and dynamic
 
 Read `references/pitfalls-and-qa-checklist.md` before finalizing CSS/JSON. Enforce every built-in safeguard:
 - Explicit `grid_rows_grid: {"unit": "custom", "size": "auto"}` on every CSS Grid container to eliminate Elementor's phantom 2nd row bug.
+- Never use `content_width: "auto"` on containers (Elementor 4.x only accepts `"boxed"` or `"full"`); build headers with 3-column CSS Grid (`auto 1fr auto`) and set `_element_width: "auto"` on buttons in horizontal rows.
+- Exact 7-character lowercase alphanumeric IDs (`^[a-z0-9]{7}$`) on every `loop-grid` linked to a `taxonomy-filter` (8-character IDs fail PRO Elements' `^e-filter-[a-z0-9]{7}-` regex silently).
 - Explicit `height: auto; flex-grow: 0; --container-widget-height: auto; --container-widget-flex-grow: 0;` on nested card rows to eliminate Elementor 4.x dead vertical card gaps.
 - Real Elementor Pro Popup background keys (`background_background`, `background_color`) and in-flow search results container (`position: relative`) to prevent white side blocks and clipping.
 - Clean native Sticky Header flow without hiding `.elementor-sticky__spacer`.

@@ -4,7 +4,7 @@ Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elemen
 
 ---
 
-## Part 1: Twelve High-Impact Traps & Exact Fixes
+## Part 1: Fifteen High-Impact Traps & Exact Fixes
 
 1. **Phantom 2nd Grid Row (`--e-con-grid-template-rows: repeat(2, 1fr)`)**
    - *Symptom*: Heroes clip to half height, headers double in height, or grids show a huge empty bottom row.
@@ -53,7 +53,21 @@ Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elemen
 
 12. **Multi-Tenant Server Cache Contamination**
     - *Symptom*: Clearing Nginx FastCGI cache deletes cache files belonging to unrelated domains on the same server.
-    - *Fix*: Only delete cache files whose header bytes match the target domain hostname, then flush Elementor CSS (`wp elementor flush_css`).
+    - *Fix*: Only delete cache files whose header bytes match the target domain hostname (or isolate each site into its own `fastcgi_cache_path`), then flush Elementor CSS (`wp elementor flush_css`).
+
+13. **Elementor 4.x Invalid `content_width: "auto"` & Stretched Header / Button Rows**
+    - *Symptom*: Header items wrap onto two lines, CTA buttons stretch to 100% width, or eyebrow pills expand across the full screen.
+    - *Cause*: Elementor 4.x only accepts `content_width: "boxed"` or `"full"` (passing `"auto"` emits a broken `e-con-auto` class) AND automatically sets `--container-widget-flex-grow: 1` on children of horizontal `flex_direction: "row"` containers.
+    - *Fix*: Build headers using `container_type: "grid"` with `grid_columns_grid: {"unit": "custom", "size": "auto 1fr auto"}` and `grid_rows_grid: {"unit": "custom", "size": "auto"}`. Set `"_element_width": "auto"` on buttons inside horizontal rows, set `width: fit-content; align-self: flex-start;` on eyebrow pills, and use `breakpoint: "mobile"` on `nav-menu` when you want desktop menus to stay visible on split-screen laptops.
+
+14. **Silent `taxonomy-filter` Failure on 8-Character `loop-grid` IDs**
+    - *Symptom*: Clicking taxonomy filter pills or requesting `?e-filter-pgproj01-category=slug` returns HTTP 200 with ALL unfiltered items instead of filtered results.
+    - *Cause*: Elementor Pro / PRO Elements' `loop-filter/module.php` validates URL query keys with strict regex `/^e-filter-[a-z0-9]{7}-[a-z0-9_\-]+$/`, silently ignoring any widget ID that is not **exactly 7 lowercase alphanumeric characters**.
+    - *Fix*: Always assign an exact 7-character lowercase alphanumeric ID (e.g. `pgprj01`, `prgrd01`) to every `loop-grid` linked to a `taxonomy-filter`, and verify it in Gate 1 (`validate_elementor_bundle.py`) and Gate 3 (live filtered card counts).
+
+15. **Incomplete Site Kit Panels & WP-CLI `eval-file` `--` Argument Offset**
+    - *Symptom*: Editing `Site Settings -> Buttons / Typography / Form Fields` shows default unstyled values, OR `wp eval-file script.php -- arg1 arg2` receives `"--"` as `$args[0]`.
+    - *Fix*: Populate ALL Site Kit panels (`system_colors`, `custom_colors`, `system_typography`, `h1`–`h6`, `link_*`, `button_*`, `form_*`, `lightbox_*`) and bind `nav-menu` + button hover colors in `__globals__`. Invoke WP-CLI `eval-file` positional arguments directly without `--` (`wp eval-file script.php arg1 arg2`).
 
 ---
 

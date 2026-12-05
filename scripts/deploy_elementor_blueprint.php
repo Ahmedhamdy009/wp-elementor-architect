@@ -3,7 +3,7 @@
  * WP Elementor Architect — Universal Dependency-Ordered Elementor Pro Blueprint Deployer.
  *
  * Usage via WP-CLI (Mode A — Full Server Automation):
- *   wp --path=/var/www/site eval-file deploy_elementor_blueprint.php -- /path/to/manifest.json /path/to/raw-data
+ *   wp --path=/var/www/site eval-file deploy_elementor_blueprint.php /path/to/manifest.json /path/to/raw-data
  *
  * Deploys templates in strict dependency order so dynamic placeholder IDs always resolve cleanly:
  *   1. base_loops       (loop-item templates without popup links)
@@ -18,8 +18,9 @@ if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_CLI' ) ) {
 	exit( "Run this blueprint deployer via WP-CLI eval-file.\n" );
 }
 
-$manifest_path = $args[0] ?? '';
-$raw_dir       = rtrim( (string) ( $args[1] ?? '' ), "/\\" );
+$clean_args    = ( isset( $args[0] ) && '--' === $args[0] ) ? array_slice( $args, 1 ) : $args;
+$manifest_path = $clean_args[0] ?? '';
+$raw_dir       = rtrim( (string) ( $clean_args[1] ?? '' ), "/\\" );
 
 if ( '' === $manifest_path || ! file_exists( $manifest_path ) ) {
 	WP_CLI::error( 'Missing or unreadable manifest.json path (arg 1).' );
