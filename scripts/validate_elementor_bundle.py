@@ -10,6 +10,8 @@ and raw `_elementor_data` element arrays for:
   - WordPress `&gt;` entity corruption and risky `selector >` usage in `custom_css`
   - Elementor 3.24+/4.x phantom 2-row CSS Grid bug (`container_type: "grid"` missing `grid_rows_grid`)
   - Elementor 4.x invalid container `content_width: "auto"` (must be `"boxed"` or `"full"`)
+  - Silent custom CSS class drops (`css_classes` on widgets instead of `_css_classes`, or `_css_classes` on containers)
+  - Loop card root containers missing explicit `flex_gap` and asymmetric sidebar grids missing `align_items: "start"`
   - Elementor Pro / PRO Elements `taxonomy-filter` strict 7-char alphanumeric `selected_element` ID rule
   - Incorrect Popup background setting keys (`popup_style_background_color`)
   - Unresolved deployment placeholders (`__POPUP_*__`, `__LOOP_*__`, `__TPL_*__`)
@@ -149,10 +151,11 @@ NATIVE_WIDGETS = {
 
 PLACEHOLDER_RE = re.compile(r"__(?:POPUP|LOOP|TPL)_[A-Z0-9_]+__")
 FILTER_TARGET_ID_RE = re.compile(r"^[a-z0-9]{7}$")
+ASYMMETRIC_FR_GRID_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)fr\s+([0-9]+(?:\.[0-9]+)?)fr\s*$")
 VALID_CONTENT_WIDTHS = {"boxed", "full", ""}
 
 
-def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False, doc_type=None):
+def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False, doc_type=None, depth=0):
     stats["total_nodes"] += 1
     el_id = el.get("id")
     el_type = el.get("elType")
@@ -194,6 +197,11 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
 
     # Check Elementor 4.x invalid content_width ("auto" produces broken e-con-auto stretch)
     if el_type == "container":
+        if settings.get("_css_classes"):
+            stats["errors"].append(
+                f"Node '{el_id}': Container uses '_css_classes' instead of 'css_classes' "
+                "(Elementor silently ignores '_css_classes' on containers)."
+            )
         cw = settings.get("content_width")
         if cw is not None and cw not in VALID_CONTENT_WIDTHS:
             stats["errors"].append(
@@ -201,16 +209,40 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 "Elementor 4.x only supports 'boxed' or 'full' (use CSS Grid 'auto 1fr auto' for compact headers)."
             )
 
-    # Check Elementor 3.24+/4.x phantom 2-row CSS Grid bug
+    # Check Elementor 3.24+/4.x phantom 2-row CSS Grid bug & asymmetric sidebar alignment
     if el_type == "container" and settings.get("container_type") == "grid":
         if "grid_rows_grid" not in settings:
             stats["errors"].append(
                 f"Node '{el_id}': Grid container missing explicit 'grid_rows_grid' "
                 "(causes Elementor phantom 2nd row 'repeat(2, 1fr)')."
             )
+        gc = settings.get("grid_columns_grid")
+        if isinstance(gc, dict) and gc.get("unit") == "custom" and isinstance(gc.get("size"), str):
+            m_asym = ASYMMETRIC_FR_GRID_RE.match(gc["size"])
+            if m_asym and m_asym.group(1) != m_asym.group(2) and not settings.get("align_items"):
+                stats["warnings"].append(
+                    f"Node '{el_id}': Asymmetric grid '{gc['size']}' missing explicit 'align_items' "
+                    "(set 'align_items: start' so shorter sidebar/info columns do not stretch into empty voids)."
+                )
+
+    children = el.get("elements", [])
+
+    # Loop card root container flex_gap advisory (prevents Kit --widgets-spacing: 20px image/body seam)
+    if (
+        doc_type == "loop-item"
+        and depth == 0
+        and el_type == "container"
+        and settings.get("container_type", "flex") != "grid"
+        and isinstance(children, list)
+        and len(children) >= 2
+        and "flex_gap" not in settings
+    ):
+        stats["warnings"].append(
+            f"Node '{el_id}': Loop item root container missing explicit 'flex_gap' "
+            "(set flex_gap '0' to prevent Elementor Site Kit default 20px gap between card image and body)."
+        )
 
     # Header flex-row layout advisory (prefer CSS Grid 'auto 1fr auto' over 3-child flex rows)
-    children = el.get("elements", [])
     if (
         doc_type == "header"
         and el_type == "container"
@@ -233,8 +265,13 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 f"Node '{el_id}': Unresolved deployment placeholder(s): {', '.join(found)}."
             )
 
-    # Widget editability analysis & taxonomy-filter 7-char ID guard
+    # Widget editability analysis, _css_classes guard & taxonomy-filter 7-char ID guard
     if el_type == "widget":
+        if settings.get("css_classes"):
+            stats["errors"].append(
+                f"Node '{el_id}': Widget uses 'css_classes' instead of '_css_classes' "
+                "(Elementor silently ignores 'css_classes' on widgets)."
+            )
         stats["total_widgets"] += 1
         wtype = el.get("widgetType", "unknown")
         stats["widget_types"][wtype] = stats["widget_types"].get(wtype, 0) + 1
@@ -268,7 +305,7 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
     if isinstance(children, list):
         for child in children:
             if isinstance(child, dict):
-                audit_element(child, seen_ids, stats, allow_html, allow_placeholders, doc_type=doc_type)
+                audit_element(child, seen_ids, stats, allow_html, allow_placeholders, doc_type=doc_type, depth=depth + 1)
 
 
 def validate_template_file(file_path, allow_html=False, allow_placeholders=False, quiet=False):

@@ -48,7 +48,7 @@ wp-elementor-architect/
 ├── references/
 │   ├── elementor-pro-schemas.md            # Verified Elementor 3.x/4.x + Pro JSON & MCP reference
 │   ├── acf-and-woo-patterns.md             # Real estate, e-commerce, clinic, restaurant & swatch blueprints
-│   └── pitfalls-and-qa-checklist.md        # 12 production traps & 6-gate forensic QA protocol
+│   └── pitfalls-and-qa-checklist.md        # 19 production traps & 6-gate forensic QA protocol
 └── scripts/
     ├── validate_elementor_bundle.py        # Zero-dependency Elementor JSON schema & pitfall validator
     └── deploy_elementor_blueprint.php      # Dependency-ordered WP-CLI deployment engine
@@ -138,6 +138,8 @@ python scripts/validate_elementor_bundle.py ./elementor-output/templates --json
 - Raw `html` widget dumps (error by default; opt-in warning via `--allow-html`)
 - Elementor 3.24+/4.x phantom 2-row CSS Grid bug (`container_type: "grid"` missing `grid_rows_grid`)
 - Elementor 4.x invalid container `content_width: "auto"` and stretched 3-child flex header rows (recommends CSS Grid `auto 1fr auto`)
+- Silent custom CSS class drops (`css_classes` placed on widgets instead of `_css_classes`, or `_css_classes` placed on containers instead of `css_classes`)
+- Loop card root containers missing explicit `flex_gap` (preventing default `--widgets-spacing: 20px` image/body seams) and asymmetric sidebar grids missing `align_items: "start"`
 - Silent `taxonomy-filter` failures caused by non-7-char `loop-grid` target IDs (`^e-filter-[a-z0-9]{7}-`) or missing loop-grid references
 - WordPress `&gt;` sanitization bugs and risky `selector >` rules in `custom_css`
 - Invalid Elementor Popup background keys (`popup_style_background_color`)

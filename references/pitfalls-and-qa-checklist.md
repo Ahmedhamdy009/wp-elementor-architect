@@ -1,10 +1,10 @@
 # Production Pitfalls & Forensic QA Checklist
 
-Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elementor 3.24+/4.x + Pro / PRO Elements deployments. Treat all 12 checks as mandatory pre-launch gates.
+Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elementor 3.24+/4.x + Pro / PRO Elements deployments. Treat all 19 checks as mandatory pre-launch gates.
 
 ---
 
-## Part 1: Fifteen High-Impact Traps & Exact Fixes
+## Part 1: Nineteen High-Impact Traps & Exact Fixes
 
 1. **Phantom 2nd Grid Row (`--e-con-grid-template-rows: repeat(2, 1fr)`)**
    - *Symptom*: Heroes clip to half height, headers double in height, or grids show a huge empty bottom row.
@@ -68,6 +68,26 @@ Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elemen
 15. **Incomplete Site Kit Panels & WP-CLI `eval-file` `--` Argument Offset**
     - *Symptom*: Editing `Site Settings -> Buttons / Typography / Form Fields` shows default unstyled values, OR `wp eval-file script.php -- arg1 arg2` receives `"--"` as `$args[0]`.
     - *Fix*: Populate ALL Site Kit panels (`system_colors`, `custom_colors`, `system_typography`, `h1`–`h6`, `link_*`, `button_*`, `form_*`, `lightbox_*`) and bind `nav-menu` + button hover colors in `__globals__`. Invoke WP-CLI `eval-file` positional arguments directly without `--` (`wp eval-file script.php arg1 arg2`).
+
+16. **Site Kit Global Button Bleed Into Native `<button>` UI Widgets**
+    - *Symptom*: Nested Tabs (`.e-n-tab-title`) or Taxonomy Filter pills (`.e-filter-item`) unexpectedly render with the global CTA button background color and padding.
+    - *Cause*: Setting `button_background_color` in Elementor Site Kit emits `.elementor-kit-X button { background-color: ...; padding: ...; }`, which matches every native `<button>` element in the DOM with higher specificity than bare widget classes.
+    - *Fix*: Explicitly shield native UI `<button>` components (`.e-n-tab-title`, `.e-filter-item`, modal close buttons) in the child stylesheet with explicit background, color, border, and padding overrides (`!important` where needed) so global CTA button styling never bleeds into navigation/filter controls.
+
+17. **Silent Custom Class Drop (`css_classes` on Widgets vs. `_css_classes` on Containers)**
+    - *Symptom*: Scoped CSS rules for image aspect ratios, eyebrow pills, video tiles, or nav menus never apply in live HTML even though the class string appears in the JSON.
+    - *Cause*: Elementor reads `css_classes` on **containers** (`elType: "container"`) and `_css_classes` (with a leading underscore) on **widgets** (`elType: "widget"`). Using the wrong key is silently ignored at render time.
+    - *Fix*: Always use `css_classes` for containers and `_css_classes` for widgets, and enforce both directions automatically via `scripts/validate_elementor_bundle.py`.
+
+18. **Default Container Padding (`10px`), Loop Card `--gap: 20px` Seams & Stretched Asymmetric Sidebars**
+    - *Symptom*: Multi-column sections look narrower and taller than the reference design, loop cards show an unwanted gap/band between the featured image and text body, or shorter sidebar cards stretch into huge empty voids on Detail/Contact pages.
+    - *Cause*: Elementor injects default `10px` padding on nested containers and `--widgets-spacing: 20px` flex gaps unless explicitly zeroed, and CSS Grid containers default to `align-items: stretch`.
+    - *Fix*: Set explicit `padding: 0` on structural wrapper containers, `flex_gap: 0` + `flex_direction: "column"` on loop card root containers (with `flex: 1 1 auto` on the card body and `margin-top: auto` on the card footer row), `align_items: "start"` on asymmetric 2-column grids (e.g., `1.45fr 1fr`), and explicit `height` + `object-fit: cover` on split/tab feature images.
+
+19. **RTL Video Play-Button Hover Jump & Edge-Docked Floating Tab Misalignment**
+    - *Symptom*: Hovering a hosted video overlay in RTL makes the play button jump sideways, OR a shorter button inside a left-edge fixed dock floats detached from the screen edge.
+    - *Cause*: `widget-video-rtl.min.css` loads after child-theme CSS and centers `.elementor-custom-embed-play` via `right: 50%; transform: translate(50%, -50%)` (conflicting with LTR `translate(-50%, -50%)` hover transforms). In RTL flex-column docks, `align-items: flex-start` aligns children to the **right** edge instead of physical `left: 0`.
+    - *Fix*: Center video play icons with direction-agnostic `position: absolute; inset: 0; margin: auto; transform: none;` and match `--video-aspect-ratio` to the wrapper. For physical left-edge fixed docks in RTL, set `direction: ltr; align-items: flex-start;` on the dock container while keeping `direction: rtl;` on the inner button content.
 
 ---
 

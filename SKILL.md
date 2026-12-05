@@ -1,7 +1,7 @@
 ---
 name: wp-elementor-architect
 description: "Universal, model-agnostic WordPress & Elementor Pro architecture engine for cloning or building any website from a live URL, screenshots/Figma designs, or an HTML/React/Next.js codebase into a 100% editable, plugin-first WordPress site (Elementor Pro Theme Builder, Loop Builder, Popups, ACF Post Types & Field Groups, and WooCommerce only when e-commerce is needed). Automatically adapts across 3 execution modes: Full SSH/WP-CLI, Elementor MCP + WP REST API (no server access), or Offline Portable Package. Works for any niche (e-commerce, real estate, clinics, restaurants, agencies, SaaS, blogs) in RTL and LTR."
-version: "1.1.0"
+version: "1.2.0"
 license: MIT
 compatibility:
   models: ["Gemini", "Claude", "GPT/Codex", "DeepSeek", "Llama", "Any Frontier LLM"]
@@ -126,6 +126,9 @@ Read `references/pitfalls-and-qa-checklist.md` before finalizing CSS/JSON. Enfor
 - Never use `content_width: "auto"` on containers (Elementor 4.x only accepts `"boxed"` or `"full"`); build headers with 3-column CSS Grid (`auto 1fr auto`) and set `_element_width: "auto"` on buttons in horizontal rows.
 - Exact 7-character lowercase alphanumeric IDs (`^[a-z0-9]{7}$`) on every `loop-grid` linked to a `taxonomy-filter` (8-character IDs fail PRO Elements' `^e-filter-[a-z0-9]{7}-` regex silently).
 - Explicit `height: auto; flex-grow: 0; --container-widget-height: auto; --container-widget-flex-grow: 0;` on nested card rows to eliminate Elementor 4.x dead vertical card gaps.
+- Strict CSS class key separation: containers use `css_classes` while widgets **must** use `_css_classes` (otherwise Elementor silently drops the class); explicitly set `flex_gap: 0` on loop card root containers, `padding: 0` on nested structural wrappers, and `align_items: "start"` on asymmetric detail/sidebar grids (e.g., `1.45fr 1fr`) to prevent stretched empty voids.
+- Shield native `<button>` UI components (`.e-n-tab-title`, `.e-filter-item`) from Elementor Site Kit's global `.elementor-kit-* button` rule so global button colors never bleed into tabs or taxonomy filter pills.
+- RTL/LTR-safe media & floating controls: center video overlay play icons with `inset: 0; margin: auto; transform: none;` (immune to `widget-video-rtl.min.css` `translate(±50%)` hover jumps) and pin fixed edge-docked CTA stacks using explicit physical flex alignment independent of document direction.
 - Real Elementor Pro Popup background keys (`background_background`, `background_color`) and in-flow search results container (`position: relative`) to prevent white side blocks and clipping.
 - Clean native Sticky Header flow without hiding `.elementor-sticky__spacer`.
 - Prune any unused legacy static CSS so stylesheets remain lean and fast.
