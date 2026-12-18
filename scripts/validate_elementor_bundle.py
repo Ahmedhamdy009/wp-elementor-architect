@@ -153,6 +153,8 @@ PLACEHOLDER_RE = re.compile(r"__(?:POPUP|LOOP|TPL)_[A-Z0-9_]+__")
 FILTER_TARGET_ID_RE = re.compile(r"^[a-z0-9]{7}$")
 ASYMMETRIC_FR_GRID_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)fr\s+([0-9]+(?:\.[0-9]+)?)fr\s*$")
 VALID_CONTENT_WIDTHS = {"boxed", "full", ""}
+# Populate with genuine third-party widget slugs used on the site (empty by default).
+KNOWN_CUSTOM_WIDGETS = set()
 
 
 def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=False, doc_type=None, depth=0):
@@ -297,8 +299,14 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 stats["errors"].append(msg)
         elif wtype in NATIVE_WIDGETS:
             stats["native_widgets"] += 1
+        elif wtype in KNOWN_CUSTOM_WIDGETS:
+            stats["other_widgets"] += 1
         else:
             stats["other_widgets"] += 1
+            stats["errors"].append(
+                f"Node '{el_id}': unknown widget type '{wtype}'; Elementor renders nothing for an unregistered widget. "
+                "Check the spelling against the widget list in references/elementor-pro-schemas.md."
+            )
     elif el_type in ("container", "section", "column"):
         stats["total_containers"] += 1
 
