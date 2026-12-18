@@ -68,6 +68,7 @@ Adapt extraction to the user's input:
 | **Restaurant / Hospitality** | Elementor + Pro + ACF | **NO WooCommerce** (unless online ordering) | ACF CPT (`menu_item`) + category taxonomy, allergens/price fields, reservation form/popup. |
 | **Corporate / Agency / Portfolio / SaaS** | Elementor + Pro (+ ACF only if case studies/team/services CPTs exist) | **NO WooCommerce** | Theme Builder Header/Footer/404/Search, Pages, Loop Grid for projects/testimonials, Lead/Quote Form Popup. |
 | **Blog / Magazine / Editorial** | Elementor + Pro (+ ACF optional for read-time/editorial badge) | **NO WooCommerce** | Single Post, Post Archive, Search Results, Loop Post Card, Category Filters. |
+| **Educational Platform / LMS** | Elementor + Pro + Tutor LMS (+ WooCommerce only if selling) | ACF post types for courses/lessons; custom PHP enrolment | Tutor course/lesson/quiz/topic entities, Theme Builder single-course + single-lesson, loop-grid course archive, WooCommerce product linked by `_tutor_course_product_id`, BACS or Paymob/Kashier checkout (the LMS row governs the course and lesson layer; the E-Commerce Store row governs checkout). |
 
 ---
 
@@ -86,7 +87,8 @@ Map every detected feature to a native visual tool before writing any code:
 | Live Category / Attribute Filtering | Native `taxonomy-filter` linked to `loop-grid` (`?e-filter-<id>-<tax>=`) | Custom JS DOM hide/show filtering |
 | Interactive Switchers / Compare / Atmosphere Toggles | Native `nested-tabs` (`n-tabs`) | Custom JS tab widget |
 | Technical Specs / FAQs | Native `nested-accordion` (`n-accordion`) | Custom PHP/HTML `<details>` dump |
-| Custom Post Types, Extra Fields & Color Swatches | Native `ACF -> Post Types` & `ACF -> Field Groups` + one sanctioned child-theme snippet (swatches only) | `register_post_type()` / `add_meta_box()` / anything else in PHP |
+| Custom Post Types, Extra Fields & Color Swatches | Native `ACF -> Post Types` & `ACF -> Field Groups` + one sanctioned child-theme snippet (swatches only), except LMS entities, which belong to Tutor LMS. | `register_post_type()` / `add_meta_box()` / anything else in PHP |
+| Courses, Lessons, Quizzes, Enrolment, Certificates | Tutor LMS native (course, lesson, quiz, topic, `tutor_enrolled`) | ACF CPT, custom `WP_Query`, custom enrolment PHP |
 | Single, Archive, Search & 404 Views | Theme Builder (`single-*`, `product`, `archive`, `product-archive`, `search-results`, `error-404`) | Custom PHP template overrides |
 | Cart Drawer, Cart & Checkout (Stores Only) | `woocommerce-menu-cart`, `woocommerce-cart`, `woocommerce-checkout-page` | Custom PHP cart/checkout pages |
 
@@ -95,6 +97,7 @@ Map every detected feature to a native visual tool before writing any code:
 2. Confirm & activate only domain-required plugins.
 3. Ensure Elementor Flexbox Containers & Nested Elements experiments are active, permalinks set to `/%postname%/`, and site language/direction (`RTL`/`LTR`) configured.
 4. For stores only: disable `woocommerce_coming_soon`, configure currency/decimals/gateways, and wire `woocommerce_cart_page_id` & `woocommerce_checkout_page_id`.
+5. For LMS: link each sellable course to its WooCommerce product via course meta `_tutor_course_product_id`, disable guest checkout, and exclude course/lesson/quiz/dashboard/certificate URLs from every page cache.
 
 ---
 
