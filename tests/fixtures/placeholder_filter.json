@@ -1,0 +1,1 @@
+{"version":"0.4","title":"Placeholder Filter","type":"page","content":[{"id":"c1a2b3c","elType":"container","settings":{"content_width":"boxed"},"elements":[{"id":"flt0001","elType":"widget","widgetType":"taxonomy-filter","settings":{"selected_element":"__LOOP_CARD__"}}]}]}
