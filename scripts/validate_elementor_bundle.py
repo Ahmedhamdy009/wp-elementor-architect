@@ -281,7 +281,10 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
             stats["_loop_grid_ids"].add(el_id)
         elif wtype == "taxonomy-filter":
             target_id = settings.get("selected_element", "")
-            if not isinstance(target_id, str) or not FILTER_TARGET_ID_RE.match(target_id):
+            is_ph = allow_placeholders and isinstance(target_id, str) and bool(PLACEHOLDER_RE.fullmatch(target_id))
+            if is_ph:
+                pass
+            elif not isinstance(target_id, str) or not FILTER_TARGET_ID_RE.match(target_id):
                 stats["errors"].append(
                     f"Node '{el_id}': taxonomy-filter 'selected_element' is '{target_id}'. "
                     "Elementor Pro / PRO Elements strictly requires a 7-char lowercase alphanumeric ID "
@@ -396,6 +399,8 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
 
     # Cross-check that every taxonomy-filter target references an actual loop-grid in the same template
     for filter_id, target_id in stats["_filter_targets"]:
+        if allow_placeholders and isinstance(target_id, str) and PLACEHOLDER_RE.fullmatch(target_id):
+            continue
         if target_id not in stats["_loop_grid_ids"]:
             stats["errors"].append(
                 f"Node '{filter_id}': taxonomy-filter targets '{target_id}', but no 'loop-grid' with that ID exists in this template."
