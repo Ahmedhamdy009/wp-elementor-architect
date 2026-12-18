@@ -89,6 +89,16 @@ Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elemen
     - *Cause*: `widget-video-rtl.min.css` loads after child-theme CSS and centers `.elementor-custom-embed-play` via `right: 50%; transform: translate(50%, -50%)` (conflicting with LTR `translate(-50%, -50%)` hover transforms). In RTL flex-column docks, `align-items: flex-start` aligns children to the **right** edge instead of physical `left: 0`.
     - *Fix*: Center video play icons with direction-agnostic `position: absolute; inset: 0; margin: auto; transform: none;` and match `--video-aspect-ratio` to the wrapper. For physical left-edge fixed docks in RTL, set `direction: ltr; align-items: flex-start;` on the dock container while keeping `direction: rtl;` on the inner button content.
 
+20. **Paid Lesson Video Embedded in an Elementor `video` Widget**
+    - *Symptom*: The video URL is readable in page source and downloadable without course enrolment.
+    - *Cause*: Elementor's `video` widget prints the raw YouTube/Vimeo/MP4 URL into the DOM.
+    - *Fix*: Paid lesson media belongs in the Tutor LMS player or a signed/DRM stream, never in an Elementor `video` widget.
+
+21. **Page Cache Serving One Student's Lesson or Dashboard to Another**
+    - *Symptom*: Logged-out visitors see paid lesson markup, or one student sees another student's quiz/progress state.
+    - *Cause*: Full-page caching running in front of authenticated learner routes.
+    - *Fix*: Exclude course, lesson, quiz, dashboard, and certificate URLs from every cache layer (Elementor cache, WP Super Cache, LiteSpeed, Cloudflare) and never serve cached HTML to logged-in users.
+
 ---
 
 ## Part 2: Six-Gate Forensic Verification Protocol
@@ -96,7 +106,7 @@ Every trap below was encountered and resolved in real WordPress 6.x/7.x + Elemen
 Run all applicable gates programmatically before handing off the site:
 
 - **Gate 1 — Local Schema Validation**:
-  Run `python scripts/validate_elementor_bundle.py <templates_dir>` -> **0 Errors, 0 Warnings**, zero raw `html` dumps, zero `&gt;`, zero phantom 2-row grids, zero unresolved placeholders.
+  Run `python scripts/validate_elementor_bundle.py <templates_dir> --strict` -> **0 Errors, 0 Warnings** (0 Errors without `--strict`), zero raw `html` dumps, zero `&gt;`, zero phantom 2-row grids, zero unresolved placeholders.
 - **Gate 2 — Routes, Direction & Native Markup**:
   Fetch every page, single view, archive (`/product-category/*`, `/category/*`, CPT archives), search query (`/?s=...`), and a non-existent URL (expecting HTTP `404` with the custom 404 template). Assert HTTP `200`/`404`, expected `dir="rtl"` or `dir="ltr"`, Header/Footer template IDs present, zero `elementor-widget-html`, zero `hello-elementor/assets/css/`, zero unresolved placeholders.
 - **Gate 3 — Interactive Filters & Live Search**:
@@ -105,6 +115,7 @@ Run all applicable gates programmatically before handing off the site:
   Verify every `<img src>`, `<link rel="stylesheet">`, and `<script src>` on live pages returns HTTP `200` with non-zero payload. Check transparent WebP delivery if enabled on the server.
 - **Gate 5 — E-Commerce / Forms Flow (Domain-Conditional)**:
   - *Stores*: Execute real AJAX `/?wc-ajax=add_to_cart` with a real variation/product ID -> fetch `/cart/` with session cookie and assert product name, variation label, and price -> fetch `/checkout/` with session cookie and assert HTTP `200` (no redirect) + payment gateways rendered.
+  - *LMS (Tutor LMS)*: Buy a course with a test customer -> set the order to `Completed` -> confirm a `tutor_enrolled` record with status `completed` -> confirm the lesson URL loads for that student and redirects for a logged-out visitor in a private window -> confirm the certificate renders.
   - *Non-Stores*: Verify `Elementor Form` widgets render valid nonces/form IDs and required fields across Contact and Popup modals.
 - **Gate 6 — Logs, Generated CSS & Staging Hygiene**:
   Verify zero `grid-template-rows:repeat(2` inside generated `uploads/elementor/css/post-*.css`, check Nginx/Apache & PHP logs for **0 new theme/ACF errors** post-deploy, and delete all temporary `/tmp/` upload bundles.
