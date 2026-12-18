@@ -51,6 +51,8 @@ Inspect what tools and credentials are available before starting and select the 
 
 ### Phase 1: Multi-Input Forensic Ingestion & Domain Classification
 
+> **Non-WordPress stop:** If the target is not WordPress and cannot run WordPress + Elementor Pro (e.g., Shopify, Webflow, or a static-only host), stop here, tell the user, and offer the closest honest alternative rather than proceeding through WordPress phases.
+
 Adapt extraction to the user's input:
 - **Live URL**: Inspect rendered structure, pages, navigation, archive/detail routes, typography, color tokens, spacing rhythm, interactive states (sticky headers, modals, tabs, drawers, filters, forms), media assets, and direction (`rtl` vs `ltr`). Respect host environment policies (prefer programmatic inspection if headless browsers are restricted).
 - **Screenshots / Design Mockups / Figma**: Perform visual token extraction — background surfaces, ink/accent hex palette, font hierarchy, section padding cadence, grid column counts across breakpoints, card anatomy, hover/active affordances, and implicit inner pages (detail view, archive, search, 404).
@@ -156,10 +158,10 @@ In **Mode A**, use `scripts/deploy_elementor_blueprint.php`. In **Mode B**, appl
 ### Phase 7: Forensic QA Verification & Client Handover
 
 Never declare completion until every applicable verification gate passes with **0 failures**:
-1. **Local Schema Validation**: Run `python scripts/validate_elementor_bundle.py <templates_dir>` — verify **0 Errors, 0 Warnings**, zero raw `html` dumps, zero `&gt;` corruptions, zero phantom 2-row grids, and zero unresolved placeholders.
-2. **Live Route & Parity Audit**: Verify HTTP `200` on every page, single template, taxonomy/product/post archive, search query, and HTTP `404` on the custom 404 route; verify RTL/LTR attributes, active Theme Builder IDs, zero Hello Elementor CSS collisions, and zero obsolete custom widgets.
+1. **Local Schema Validation**: Run `python scripts/validate_elementor_bundle.py <templates_dir> --strict` — verify **0 Errors, 0 Warnings** (0 Errors without `--strict`), zero raw `html` dumps, zero `&gt;` corruptions, zero phantom 2-row grids, and zero unresolved placeholders.
+2. **Live Route & Parity Audit**: Verify HTTP `200` on every page, single template, taxonomy/product/post archive, search query, and HTTP `404` on the custom 404 route; verify RTL/LTR attributes, active Theme Builder IDs, zero Hello Elementor CSS collisions, and (manual Gate 2 check) zero obsolete custom widgets.
 3. **Interactive & Functional Audit**: Verify live Taxonomy Filter queries return exact item counts, live search matches titles/codes/SKUs, and (for stores) run an end-to-end WooCommerce Add-to-Cart -> Cart -> Checkout verification.
-4. **Media, Assets & Server Hygiene**: Verify every live image and CSS/JS asset returns HTTP `200`, check web server / PHP error logs for **0 new errors** post-deploy, and remove all temporary `/tmp/` staging files.
+4. **Media, Assets & Server Hygiene**: Verify every live image and CSS/JS asset returns HTTP `200`, check web server / PHP error logs for **0 new errors** post-deploy, and (manual Gate 6 check) remove all temporary `/tmp/` staging files.
 5. **Client Handover Guide**: Deliver a clear, non-technical operational guide explaining:
    - What is managed visually via Elementor Pro, ACF, and WooCommerce vs. any tiny remaining child-theme files.
    - Step-by-step instructions to edit colors, add new products/properties/projects/posts, and manage visual swatches from WP Admin without code.
