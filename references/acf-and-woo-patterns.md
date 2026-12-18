@@ -63,6 +63,14 @@ Always model structured data natively inside **ACF** (`advanced-custom-fields`) 
 - **Agency / Architecture Portfolio**: 1 ACF CPT (`project` / `case_study`) + 1 ACF Field Group (client, year, location, scope, deliverables, KPIs) + Loop Carousel + Projects Archive.
 - **Blog / Magazine**: Native WP `post` + optional side ACF Field Group (editorial badge, read time, custom display date).
 
+### F. Educational Platform / LMS (`Tutor LMS` + optional `WooCommerce`)
+- **Courses, lessons, quizzes, enrolment, progress and certificates are Tutor's; do not model them in ACF.**
+- **ACF scope (extras only):** Attach optional course metadata (duration, level, language, outcomes list, instructor bio fields) and a `course_stage` **taxonomy** on the Tutor course post — never a duplicate `course` or `lesson` post type.
+- **Enrolment chain:** Link each sellable Tutor course to its WooCommerce product via course meta `_tutor_course_product_id` on the **course** post (not `_tutor_product` on the product). Keep guest checkout **off** (`woocommerce_enable_guest_checkout = no`). Enrolment triggers when the order reaches `Completed`. `BACS` is the manual-activation flow (order On Hold -> owner verifies transfer -> marks order `Completed`).
+- **Eight-page map:** Courses archive, single course, lesson, quiz, student/instructor dashboard, cart, checkout, and my account. Dashboard and certificates are Tutor LMS pages, not custom Elementor templates.
+- **Payments:** `BACS` for manual launch; `paymob-for-woocommerce` or Kashier when automated checkout is needed.
+- **Security reference:** Run `wp-security-architect` -> `references/lms-and-ecommerce-security.md` for protected video, coupon limits, guest checkout, and IDOR checks.
+
 ---
 
 ## 2. Preventing ACF 6.8+ PHP 8.4 Admin Warnings (Mandatory CPT Registration Rule)
