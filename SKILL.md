@@ -21,6 +21,7 @@ Universal, model-agnostic framework for transforming **any website source** (a l
 1. **Plugin-First, Zero Unnecessary PHP**:
    - Never write custom PHP templates, hardcoded CPT registrations, manual meta boxes, or custom Elementor widgets for anything natively handled by **Elementor Pro / PRO Elements**, **ACF**, or **WooCommerce**.
    - Reserve custom PHP strictly for truly bespoke business logic with no native plugin equivalent (e.g., an engineering formula calculator or custom mortgage visualizer), isolated in a single editable Elementor widget, and only after explicit user approval.
+   - The single sanctioned exception is the taxonomy color-swatch snippet in `references/acf-and-woo-patterns.md` (placed in the child theme's `functions.php`); it is listed there and nowhere else.
 2. **Domain Auto-Detection (Zero Bloat)**:
    - Activate plugins and data structures **strictly according to the target website's actual domain**.
    - Never install or wire WooCommerce for non-store sites (real estate, clinics, agencies, portfolios, blogs).
@@ -83,7 +84,7 @@ Map every detected feature to a native visual tool before writing any code:
 | Live Category / Attribute Filtering | Native `taxonomy-filter` linked to `loop-grid` (`?e-filter-<id>-<tax>=`) | Custom JS DOM hide/show filtering |
 | Interactive Switchers / Compare / Atmosphere Toggles | Native `nested-tabs` (`n-tabs`) | Custom JS tab widget |
 | Technical Specs / FAQs | Native `nested-accordion` (`n-accordion`) | Custom PHP/HTML `<details>` dump |
-| Custom Post Types, Extra Fields & Color Swatches | Native `ACF -> Post Types` & `ACF -> Field Groups` | `register_post_type()` / `add_meta_box()` in PHP |
+| Custom Post Types, Extra Fields & Color Swatches | Native `ACF -> Post Types` & `ACF -> Field Groups` + one sanctioned child-theme snippet (swatches only) | `register_post_type()` / `add_meta_box()` / anything else in PHP |
 | Single, Archive, Search & 404 Views | Theme Builder (`single-*`, `product`, `archive`, `product-archive`, `search-results`, `error-404`) | Custom PHP template overrides |
 | Cart Drawer, Cart & Checkout (Stores Only) | `woocommerce-menu-cart`, `woocommerce-cart`, `woocommerce-checkout-page` | Custom PHP cart/checkout pages |
 

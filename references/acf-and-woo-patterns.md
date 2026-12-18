@@ -30,7 +30,8 @@ Always model structured data natively inside **ACF** (`advanced-custom-fields`) 
   - Leave bespoke/quote-only products as `simple` with empty price + dedicated category (e.g. `bespoke`) + Popup Quote button.
 - **Native SKU / Attribute Live Search (Zero PHP Search Hooks)**:
   - Append SKU, category names, and attribute names cleanly into product `post_content` (or keep SKU visible) so Elementor Pro's native Live AJAX `search` widget matches by product code automatically.
-- **Visual Taxonomy Swatches via ACF Color Picker**:
+- **Visual Taxonomy Swatches via ACF Color Picker (`Sanctioned exception: the only custom PHP in this skill`):**
+  - Place this tiny snippet in the child theme's `functions.php` (not a snippet plugin, so it survives DB restores).
   - Attach an ACF Field Group (`location: taxonomy == pa_finish` or `pa_color`) with:
     - `swatch_color` (`type: color_picker`)
     - `swatch_tone` (`type: select`, optional photo filter tone)
