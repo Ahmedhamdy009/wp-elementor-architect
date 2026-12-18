@@ -308,6 +308,23 @@ def audit_element(el, seen_ids, stats, allow_html=False, allow_placeholders=Fals
                 audit_element(child, seen_ids, stats, allow_html, allow_placeholders, doc_type=doc_type, depth=depth + 1)
 
 
+def _public_stats(stats):
+    keys = (
+        "file",
+        "total_nodes",
+        "total_containers",
+        "total_widgets",
+        "native_widgets",
+        "other_widgets",
+        "global_bindings",
+        "widget_types",
+        "errors",
+        "warnings",
+        "editability_score",
+    )
+    return {k: stats.get(k) for k in keys if k in stats}
+
+
 def validate_template_file(file_path, allow_html=False, allow_placeholders=False, quiet=False):
     stats = {
         "file": os.path.basename(file_path),
@@ -443,12 +460,13 @@ def main():
             all_passed = False
 
     if args.as_json:
+        public_results = [_public_stats(r) for r in results]
         summary = {
             "passed": all_passed,
-            "files_audited": len(results),
-            "total_errors": sum(len(r["errors"]) for r in results),
-            "total_warnings": sum(len(r["warnings"]) for r in results),
-            "results": results,
+            "files_audited": len(public_results),
+            "total_errors": sum(len(r["errors"]) for r in public_results),
+            "total_warnings": sum(len(r["warnings"]) for r in public_results),
+            "results": public_results,
         }
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
