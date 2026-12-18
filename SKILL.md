@@ -1,7 +1,7 @@
 ---
 name: wp-elementor-architect
 description: "Universal, model-agnostic WordPress & Elementor Pro architecture engine for cloning or building any website from a live URL, screenshots/Figma designs, or an HTML/React/Next.js codebase into a 100% editable, plugin-first WordPress site (Elementor Pro Theme Builder, Loop Builder, Popups, ACF Post Types & Field Groups, and WooCommerce only when e-commerce is needed). Automatically adapts across 3 execution modes: Full SSH/WP-CLI, Elementor MCP + WP REST API (no server access), or Offline Portable Package. Works for any niche (e-commerce, real estate, clinics, restaurants, agencies, SaaS, blogs) in RTL and LTR."
-version: "1.2.0"
+version: "1.2.1"
 license: MIT
 compatibility:
   models: ["Gemini", "Claude", "GPT/Codex", "DeepSeek", "Llama", "Any Frontier LLM"]

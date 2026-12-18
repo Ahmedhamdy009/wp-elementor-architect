@@ -30,6 +30,7 @@ Most AI WordPress converters fail in predictable ways:
   - **Real Estate**: ACF `property` / `compound` CPTs + City/Type/Status taxonomy filters + Viewing Popup (**NO WooCommerce**).
   - **E-Commerce Stores**: WooCommerce Simple & Variable products, global attributes, ACF visual color swatches, Dual Taxonomy Filters, Cart/Checkout.
   - **Clinics / Restaurants / Agencies / SaaS / Blogs**: Activates only the exact stack required — skips WooCommerce (and skips ACF on simple landing sites).
+  - **Educational Platforms / LMS (Optional)**: `Elementor + Pro + Tutor LMS` (+ `WooCommerce` only if selling); Tutor owns courses/lessons/quizzes/enrolment/certificates.
 - **3 Adaptive Execution Modes**:
   1. **Mode A — Full Server Automation (`SSH + WP-CLI`)**: End-to-end plugin provisioning, Site Kit globals, ACF/WooCommerce setup, media upload, dependency-ordered deployment, cache flush, and live verification.
   2. **Mode B — No-SSH API Mode (`Elementor MCP + WP REST API`)**: Builds pages, global styles, media, and posts/products directly over MCP/REST without server shell access, generating 1-click import files for unsupported types (e.g., `acf-export.json`).
@@ -44,14 +45,17 @@ Most AI WordPress converters fail in predictable ways:
 wp-elementor-architect/
 ├── SKILL.md                                # Master 7-phase workflow & plugin-first rules
 ├── README.md                               # Documentation & installation guide (EN + AR)
+├── CHANGELOG.md                            # Version history
 ├── LICENSE                                 # MIT License
+├── .github/workflows/tests.yml             # CI (Python 3.9 & 3.12 validator tests)
 ├── references/
-│   ├── elementor-pro-schemas.md            # Verified Elementor 3.x/4.x + Pro JSON & MCP reference
-│   ├── acf-and-woo-patterns.md             # Real estate, e-commerce, clinic, restaurant & swatch blueprints
-│   └── pitfalls-and-qa-checklist.md        # 19 production traps & 6-gate forensic QA protocol
-└── scripts/
-    ├── validate_elementor_bundle.py        # Zero-dependency Elementor JSON schema & pitfall validator
-    └── deploy_elementor_blueprint.php      # Dependency-ordered WP-CLI deployment engine
+│   ├── elementor-pro-schemas.md            # Elementor 3.x/4.x + Pro JSON & MCP reference
+│   ├── acf-and-woo-patterns.md             # Real estate, e-commerce, clinic, restaurant, LMS & swatch blueprints
+│   └── pitfalls-and-qa-checklist.md        # 21 production traps & 6-gate forensic QA protocol
+├── scripts/
+│   ├── validate_elementor_bundle.py        # Zero-dependency Elementor JSON schema & pitfall validator
+│   └── deploy_elementor_blueprint.php      # Dependency-ordered WP-CLI deployment engine (dry-run/journal/rollback)
+└── tests/                                  # Validator fixtures, unittest suite & manual deployer checklist
 ```
 
 ---
