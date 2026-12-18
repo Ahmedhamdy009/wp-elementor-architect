@@ -409,8 +409,13 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
     stats.pop("_loop_grid_ids", None)
     stats.pop("_filter_targets", None)
 
-    ratio = (stats["native_widgets"] / stats["total_widgets"] * 100.0) if stats["total_widgets"] > 0 else 100.0
-    stats["editability_score"] = round(ratio, 1)
+    if stats["total_widgets"] > 0:
+        ratio = stats["native_widgets"] / stats["total_widgets"] * 100.0
+        stats["editability_score"] = round(ratio, 1)
+        edit_label = f"{stats['native_widgets']}/{stats['total_widgets']} ({ratio:.1f}%)"
+    else:
+        stats["editability_score"] = None
+        edit_label = "n/a (no widgets)"
 
     if not quiet:
         print(f"\nAudit: {stats['file']}")
@@ -418,7 +423,7 @@ def validate_template_file(file_path, allow_html=False, allow_placeholders=False
         print(f"  Total Nodes:       {stats['total_nodes']}")
         print(f"  Containers:        {stats['total_containers']}")
         print(f"  Widgets:           {stats['total_widgets']}")
-        print(f"  Native Editability:{stats['native_widgets']}/{stats['total_widgets']} ({ratio:.1f}%)")
+        print(f"  Native Editability:{edit_label}")
         print(f"  Kit Globals Bound: {stats['global_bindings']}")
         print(f"  Widget Types:      {json.dumps(stats['widget_types'], ensure_ascii=False)}")
         print(f"  Errors:            {len(stats['errors'])}")
@@ -444,6 +449,7 @@ def main():
         help="Allow unresolved __POPUP_*__ / __LOOP_*__ placeholders (for pre-deploy raw templates).",
     )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit machine-readable JSON summary.")
+    parser.add_argument("--strict", action="store_true", help="Treat warnings as failures (exit 1).")
     args = parser.parse_args()
 
     if not os.path.exists(args.target):
@@ -469,7 +475,7 @@ def main():
             quiet=args.as_json,
         )
         results.append(st)
-        if not ok:
+        if not ok or (args.strict and st["warnings"]):
             all_passed = False
 
     if args.as_json:
@@ -485,10 +491,15 @@ def main():
     else:
         print("\n" + "=" * 54)
         if all_passed:
-            print(f"RESULT: ALL {len(results)} ELEMENTOR TEMPLATE(S) PASSED 100%!")
+            scores = [r.get("editability_score") for r in results]
+            if scores and all(s == 100.0 for s in scores):
+                print(f"RESULT: ALL {len(results)} ELEMENTOR TEMPLATE(S) PASSED 100%!")
+            else:
+                print(f"RESULT: ALL {len(results)} ELEMENTOR TEMPLATE(S) PASSED")
         else:
             total_err = sum(len(r["errors"]) for r in results)
-            print(f"RESULT: AUDIT FAILED ({total_err} error(s) across {len(results)} file(s)).")
+            total_warn = sum(len(r["warnings"]) for r in results)
+            print(f"RESULT: AUDIT FAILED ({total_err} error(s), {total_warn} warning(s) across {len(results)} file(s)).")
 
     sys.exit(0 if all_passed else 1)
 
