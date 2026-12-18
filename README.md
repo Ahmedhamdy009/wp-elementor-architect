@@ -5,7 +5,7 @@
 [![Elementor](https://img.shields.io/badge/Elementor%20Pro-3.24%2B%20%7C%204.x-92003B.svg)](#)
 [![Agent Skill Standard](https://img.shields.io/badge/AI%20Skill-Model%20Agnostic-161411.svg)](#)
 
-**Universal, model-agnostic AI Agent Skill** for cloning or building **any website** — from a **live URL**, **screenshots/Figma mockups**, or an **HTML/React/Next.js codebase** — into a **pixel-accurate, 100% editable, plugin-first WordPress + Elementor Pro website**.
+**Universal, model-agnostic AI Agent Skill** for cloning or building **any website** — from a **live URL**, **screenshots/Figma mockups**, or an **HTML/React/Next.js codebase** — into a **structurally faithful, 100% editable, plugin-first WordPress + Elementor Pro website** (visual fidelity is checked by the QA gates in `references/pitfalls-and-qa-checklist.md`, not by the validator).
 
 Works seamlessly across **Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, **Cline**, and any frontier AI model (**Gemini, Claude, GPT, DeepSeek, Llama**).
 
@@ -19,7 +19,7 @@ Most AI WordPress converters fail in predictable ways:
 - They blindly install WooCommerce on real estate or corporate sites.
 - They hit hidden **Elementor 3.24+/4.x production traps** (phantom 2nd CSS grid rows, `&gt;` CSS corruption, Elementor 4.x flex-stretch card gaps, wrong Popup background keys, floating sticky headers, unstyled archive/search pages, and ACF PHP 8.4 admin warnings).
 
-**`wp-elementor-architect`** encodes battle-tested production engineering rules, JSON schemas, a zero-dependency validator, and a dependency-ordered blueprint deployer so any AI agent delivers clean, visually editable WordPress sites on the first pass.
+**`wp-elementor-architect`** encodes rules and schemas used on the author's own builds (no third-party users yet), a zero-dependency validator, and a dependency-ordered blueprint deployer.
 
 ---
 
@@ -144,7 +144,8 @@ python scripts/validate_elementor_bundle.py ./elementor-output/templates --json
 - WordPress `&gt;` sanitization bugs and risky `selector >` rules in `custom_css`
 - Invalid Elementor Popup background keys (`popup_style_background_color`)
 - Unresolved `__POPUP_*__` / `__LOOP_*__` / `__TPL_*__` placeholders
-- Duplicate or missing element IDs, invalid document types, and Site Kit `__globals__` coverage
+- Duplicate or missing element IDs, invalid document types, and reports the number of `__globals__` bindings per template (it does not verify that each token exists in the Kit)
+- Unknown/misspelled `widgetType` values (error by default; add genuine third-party slugs to `KNOWN_CUSTOM_WIDGETS`)
 
 ### 2. Dependency-Ordered WP-CLI Blueprint Deployer (`scripts/deploy_elementor_blueprint.php`)
 

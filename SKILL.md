@@ -7,12 +7,12 @@ compatibility:
   models: ["Gemini", "Claude", "GPT/Codex", "DeepSeek", "Llama", "Any Frontier LLM"]
   runtimes: ["Antigravity", "Claude Code", "Codex", "Cursor", "Windsurf", "Cline", "Aider"]
   wordpress: "6.4+ / 7.x"
-  elementor: "3.24+ / 4.x (with Elementor Pro or PRO Elements)"
+  elementor: "3.24+ / 4.x (with Elementor Pro; note: PRO Elements is a community GPL redistribution with no vendor updates or support — do not use it on client sites)"
 ---
 
 # WP Elementor Architect
 
-Universal, model-agnostic framework for transforming **any website source** (a live URL, design screenshots/mockups, or an existing HTML/CSS/JS/React/Next.js codebase) into a **pixel-accurate, 100% editable, plugin-first WordPress + Elementor Pro website** across **any industry** (e-commerce, real estate, clinics, restaurants, agencies, portfolios, magazines, SaaS) in **RTL or LTR**.
+Universal, model-agnostic framework for transforming **any website source** (a live URL, design screenshots/mockups, or an existing HTML/CSS/JS/React/Next.js codebase) into a **structurally faithful, 100% editable, plugin-first WordPress + Elementor Pro website** across **any industry** (e-commerce, real estate, clinics, restaurants, agencies, portfolios, magazines, SaaS) in **RTL or LTR**. Fidelity is checked by the QA gates in `references/pitfalls-and-qa-checklist.md`, not by the validator.
 
 ---
 
